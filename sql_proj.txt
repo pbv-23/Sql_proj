@@ -1,0 +1,116 @@
+SQL Project: Movie Recommendation & Rating Analysis System
+Database Schema Design
+-- Users table
+CREATE TABLE Users (
+   user_id INT PRIMARY KEY,
+   name VARCHAR(100),
+   age INT
+);
+-- Movies table
+CREATE TABLE Movies (
+   movie_id INT PRIMARY KEY,
+   title VARCHAR(150),
+   genre VARCHAR(50)
+);
+-- Ratings table
+CREATE TABLE Ratings (
+   user_id INT,
+   movie_id INT,
+   rating DECIMAL(2,1) CHECK (rating BETWEEN 1 AND 5),
+   PRIMARY KEY (user_id, movie_id),
+   FOREIGN KEY (user_id) REFERENCES Users(user_id),
+   FOREIGN KEY (movie_id) REFERENCES Movies(movie_id)
+);
+-- Watch History table
+CREATE TABLE Watch_History (
+   user_id INT,
+   movie_id INT,
+   watch_date DATE,
+   FOREIGN KEY (user_id) REFERENCES Users(user_id),
+   FOREIGN KEY (movie_id) REFERENCES Movies(movie_id)
+);
+Sample Data
+-- Users
+INSERT INTO Users VALUES
+(1, 'Rohith', 25),
+(2, 'Ananya', 22),
+(3, 'Vikram', 30),
+(4, 'Meera', 27);
+-- Movies
+INSERT INTO Movies VALUES
+(101, 'Inception', 'Sci-Fi'),
+(102, 'Interstellar', 'Sci-Fi'),
+(103, 'Titanic', 'Romance'),
+(104, 'Avengers', 'Action'),
+(105, 'The Dark Knight', 'Action');
+-- Ratings
+INSERT INTO Ratings VALUES
+(1,101,5),(1,102,4.5),(1,104,4),
+(2,101,4),(2,103,5),
+(3,102,5),(3,104,4.5),
+(4,101,4.5),(4,105,5);
+-- Watch History
+INSERT INTO Watch_History VALUES
+(1,101,'2026-04-01'),
+(1,102,'2026-04-05'),
+(2,103,'2026-04-04'),
+(3,104,'2026-04-06'),
+(4,105,'2026-04-07'),
+(4,101,'2026-04-08');
+Key Analytical Tasks & Queries
+Find Top‑Rated Movies
+SELECT m.title,
+      ROUND(AVG(r.rating),2) AS avg_rating,
+      COUNT(r.rating) AS total_ratings
+FROM Movies m
+JOIN Ratings r ON m.movie_id = r.movie_id
+GROUP BY m.title
+HAVING COUNT(r.rating) >= 2
+ORDER BY avg_rating DESC;
+Filters out movies with very few ratings to ensure fairness.
+Identify Most Popular Genres
+SELECT m.genre,
+      COUNT(w.movie_id) AS total_views
+FROM Movies m
+JOIN Watch_History w ON m.movie_id = w.movie_id
+GROUP BY m.genre
+ORDER BY total_views DESC;
+Popularity based on actual watch behavior, not ratings.
+Recommend Movies Based on Similar Users
+(User‑based collaborative filtering – simple version)
+Movies liked by users with similar taste (>4 rating)
+SELECT DISTINCT m.title
+FROM Ratings r1
+JOIN Ratings r2
+    ON r1.movie_id = r2.movie_id
+JOIN Movies m
+    ON r2.movie_id = m.movie_id
+WHERE r1.user_id = 1
+ AND r2.user_id <> 1
+ AND r1.rating >= 4
+ AND r2.rating >= 4
+ AND m.movie_id NOT IN (
+     SELECT movie_id FROM Ratings WHERE user_id = 1
+ );
+Recommends movies liked by users who liked the same movies as User 1.
+Analyze User Behavior Patterns
+Average rating & total movies watched per user
+SELECT u.name,
+      COUNT(w.movie_id) AS movies_watched,
+      ROUND(AVG(r.rating),2) AS avg_rating
+FROM Users u
+LEFT JOIN Watch_History w ON u.user_id = w.user_id
+LEFT JOIN Ratings r ON u.user_id = r.user_id
+GROUP BY u.name;
+Helps profile casual vs power users.
+Detect Trending Movies
+(Frequently watched recently)
+SELECT m.title,
+      COUNT(w.movie_id) AS recent_views
+FROM Watch_History w
+JOIN Movies m ON w.movie_id = m.movie_id
+WHERE w.watch_date >= CURDATE() - INTERVAL 7 DAY
+GROUP BY m.title
+ORDER BY recent_views DESC;
+Identifies weekly trends like “Trending Now” sections.
+
